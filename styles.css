@@ -143,3 +143,19 @@ tbody tr:hover { background: var(--surface2); }
 .netwrap svg.focus line:not(.hi) { opacity: .08; }
 .netwrap svg.focus line.hi { stroke-opacity: 1; }
 .netlegend { margin-top: 8px; line-height: 1.6; }
+
+/* partner network (Fig. 6d style) */
+.tabs.sub { margin: 4px 0 10px; border-bottom: none; }
+.tabs.sub button { padding: 4px 10px; font-size: 13px; border: 1px solid var(--border); border-radius: 999px; }
+.tabs.sub button.on { border-color: var(--brand); }
+.netwrap text.b { font-weight: 700; fill: var(--ink); }
+.netwrap text.halo { stroke: var(--surface); stroke-width: 3px; stroke-linejoin: round; fill: var(--surface); }
+.netwrap text.sub { fill: var(--muted); font-style: italic; }
+.netlegend .leg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; align-items: center; }
+.netlegend .leg span { display: inline-flex; align-items: center; gap: 5px; }
+.netlegend .sw { display: inline-block; width: 11px; height: 11px; border-radius: 50%; }
+.netlegend .sw.ring { background: transparent; border: 2.5px solid; width: 8px; height: 8px; }
+.netlegend .sw.dot { background: #8a8983; }
+.netlegend .ln { display: inline-block; width: 22px; height: 0; }
+.netlegend .ln.co { border-top: 2.5px solid #4f6f9f; }
+.netlegend .ln.st { border-top: 1.5px dashed #a9a7a0; }

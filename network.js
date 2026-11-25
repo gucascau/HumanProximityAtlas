@@ -81,8 +81,8 @@ function forceLayout(n, links, W, H) {
   return P;
 }
 
-async function networkTab(gene) {
-  const el = $("#tab");
+async function egoTab(gene, host) {
+  const el = host;
   el.innerHTML = `<p class="muted">Loading network…</p>`;
   const N = await loadNetwork();
   const c = N && N.gi.get(gene.toUpperCase());
@@ -198,4 +198,203 @@ async function networkTab(gene) {
     save(`${gene}_proximity_network.svg`, x, "image/svg+xml");
   });
   draw();
+}
+
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Partner network of a bait, drawn as Fig. 6d of the paper: the bait's high-confidence partners (fused score >= 0.95,
+   on the map) linked by atlas co-binding (cosine of map profiles over the other baits >= 0.5; solid blue, width =
+   similarity) and STRING v12 (combined score >= 700; dashed grey). Fill = function class, ring = map compartment,
+   size and bold label = atlas specificity (number of other baits calling the partner), * = known non-PL partner.
+   Largest connected group by force layout, smaller groups at right, unlinked partners in a row below.
+   Data: data/partnernet/<BAIT>.json (export_data.py partnernet). */
+const FUNC_COL = { "Transcription regulator": "#1f3a5f", "Chromatin regulator": "#8e6bbf", "Ubiquitin system": "#c51b7d",
+  "RNA processing": "#35978f", "Receptor/signaling": "#a6761d", "Membrane trafficking": "#e7a9c8", "Other/unclassified": "#bdbcb6" };
+const SPEC = (n) => n <= 5 ? 0 : n <= 30 ? 1 : 2;           // specificity class: <= 5, 6-30, > 30 other baits
+const SPEC_R = [8.5, 6.2, 4.4];
+
+function components(n, adj) {
+  const seen = new Array(n).fill(false), out = [];
+  for (let i = 0; i < n; i++) {
+    if (seen[i] || !adj[i].length) continue;
+    const c = [], st = [i]; seen[i] = true;
+    while (st.length) { const v = st.pop(); c.push(v); for (const w of adj[v]) if (!seen[w]) { seen[w] = true; st.push(w); } }
+    out.push(c.sort((a, b) => a - b));
+  }
+  return out.sort((a, b) => (b.length - a.length) || (a[0] - b[0]));
+}
+
+/* layout of one connected group inside the box [x0, x1] x [y0, y1]: stress majorization on graph distances
+   (the Kamada-Kawai idea used for Fig. 6d), deterministic start, then a pass that pushes overlapping nodes apart */
+function groupLayout(ids, links, box) {
+  const n = ids.length, W = box.x1 - box.x0, H = box.y1 - box.y0, cx = box.x0 + W / 2, cy = box.y0 + H / 2;
+  if (n === 1) return [{ x: cx, y: cy }];
+  if (n === 2) return [{ x: cx - Math.min(40, W / 4), y: cy }, { x: cx + Math.min(40, W / 4), y: cy }];
+  const adj = ids.map(() => []); links.forEach((l) => { adj[l.s].push(l.t); adj[l.t].push(l.s); });
+  const D = ids.map((_, a) => {                                   // BFS hop distances
+    const d = new Array(n).fill(Infinity); d[a] = 0; const q = [a];
+    for (let h = 0; h < q.length; h++) for (const w of adj[q[h]]) if (d[w] === Infinity) { d[w] = d[q[h]] + 1; q.push(w); }
+    return d;
+  });
+  const dmax = Math.max(...D.flat().filter(Number.isFinite));
+  let X = ids.map((_, i) => [Math.cos(2 * Math.PI * i / n) * dmax / 2, Math.sin(2 * Math.PI * i / n) * dmax / 2]);
+  for (let it = 0; it < 300; it++) {                              // SMACOF (Guttman transform), weights 1/d^2
+    const Y = X.map(() => [0, 0]);
+    for (let i = 0; i < n; i++) {
+      let ws = 0;
+      for (let j = 0; j < n; j++) {
+        if (i === j) continue;
+        const dij = D[i][j], w = 1 / (dij * dij);
+        const dx = X[i][0] - X[j][0], dy = X[i][1] - X[j][1], e = Math.hypot(dx, dy) || 1e-6;
+        Y[i][0] += w * (X[j][0] + dij * dx / e); Y[i][1] += w * (X[j][1] + dij * dy / e); ws += w;
+      }
+      Y[i][0] /= ws; Y[i][1] /= ws;
+    }
+    X = Y;
+  }
+  const xs = X.map((p) => p[0]), ys = X.map((p) => p[1]);
+  const mx = Math.min(...xs), Mx = Math.max(...xs), my = Math.min(...ys), My = Math.max(...ys);
+  // fill the box (as Fig. 6d), but stretch one axis at most 1.8-fold relative to the other
+  let sx = W / Math.max(Mx - mx, 1e-6), sy = H / Math.max(My - my, 1e-6);
+  if (sx > 1.8 * sy) sx = 1.8 * sy; else if (sy > 1.8 * sx) sy = 1.8 * sx;
+  const ox = box.x0 + (W - (Mx - mx) * sx) / 2, oy = box.y0 + (H - (My - my) * sy) / 2;
+  const P = X.map((p) => ({ x: ox + (p[0] - mx) * sx, y: oy + (p[1] - my) * sy }));
+  for (let it = 0; it < 120; it++) {                              // de-overlap (labels need ~ 46 x 26 px)
+    let movedAny = false;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+      const dx = (P[j].x - P[i].x) / 46, dy = (P[j].y - P[i].y) / 26, d = Math.hypot(dx, dy);
+      if (d >= 1) continue;
+      movedAny = true;
+      const f = (1 - d) / 2, ux = d ? dx / d : 1, uy = d ? dy / d : 0;
+      P[i].x -= ux * f * 46; P[i].y -= uy * f * 26; P[j].x += ux * f * 46; P[j].y += uy * f * 26;
+    }
+    P.forEach((p) => { p.x = Math.max(box.x0, Math.min(box.x1, p.x)); p.y = Math.max(box.y0, Math.min(box.y1, p.y)); });
+    if (!movedAny) break;
+  }
+  return P;
+}
+
+async function partnerTab(gene, host, D) {
+  host.innerHTML = `<div class="toolbar">
+      <label>Partners <select class="field" id="pMax">${[20, 40, 60, 80].map((v) => `<option${v === Math.min(80, Math.max(20, Math.ceil(D.shown / 20) * 20)) ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label><input type="checkbox" id="pCo" checked> co-binding links</label>
+      <label><input type="checkbox" id="pStr" checked> STRING links</label>
+      <span style="margin-left:auto"></span><button class="btn" id="pTsv">Partners (TSV)</button><button class="btn" id="pSvg">SVG</button></div>
+    <div class="netwrap"><svg id="psvg" viewBox="0 0 960 640" role="img" aria-label="Partner network of ${esc(gene)}"></svg></div>
+    <div class="netlegend small muted" id="pLegend"></div>`;
+  const svg = $("#psvg"), tip = $("#tooltip"), W = 960, H = 640;
+  const ring = (c) => c >= 0 ? (COMP_COL[D.comp[c]] || "#b4b2a9") : "#b4b2a9";
+  let cur = null;
+
+  const build = () => {
+    const nmax = +$("#pMax").value, co = $("#pCo").checked, stg = $("#pStr").checked;
+    const nodes = D.nodes.slice(0, nmax), n = nodes.length;
+    const links = D.edges.filter((e) => e[0] < n && e[1] < n && ((co && e[2] > 0) || (stg && e[3] > 0)))
+      .map((e) => ({ s: e[0], t: e[1], co: co && e[2] > 0 ? e[2] / 100 : 0, st: stg && e[3] > 0 ? e[3] : 0 }));
+    const adj = nodes.map(() => []); links.forEach((l) => { adj[l.s].push(l.t); adj[l.t].push(l.s); });
+    const comps = components(n, adj), linked = new Set(comps.flat());
+    const iso = nodes.map((_, i) => i).filter((i) => !linked.has(i)).sort((a, b) => (nodes[a][1] - nodes[b][1]) || nodes[a][0].localeCompare(nodes[b][0]));
+    const P = new Array(n);
+    const isoRows = Math.ceil(iso.length / 10), yIso = H - 22 - 26 * Math.max(0, isoRows - 1);
+    const mainBox = { x0: 50, x1: comps.length > 1 ? 690 : 900, y0: 30, y1: (iso.length ? yIso - 50 : H - 30) };
+    comps.forEach((c, ci) => {
+      const loc = new Map(c.map((g, i) => [g, i]));
+      const ll = links.filter((l) => loc.has(l.s) && loc.has(l.t)).map((l) => ({ s: loc.get(l.s), t: loc.get(l.t), w: l.co ? 1 + l.co : 0.8 }));
+      let box = mainBox;
+      if (ci > 0) {                                          // smaller groups stacked in the right column
+        const k = ci - 1, h = c.length > 2 ? 90 : 34, y0 = 40 + comps.slice(1, ci).reduce((a, cc) => a + (cc.length > 2 ? 90 : 34) + 26, 0);
+        box = { x0: 760, x1: 910, y0, y1: y0 + h };
+        if (box.y1 > mainBox.y1) box = { x0: 760, x1: 910, y0: mainBox.y1 - h, y1: mainBox.y1 };   // overflow: last slot
+      }
+      groupLayout(c, ll, box).forEach((p, i) => { P[c[i]] = p; });
+    });
+    iso.forEach((g, i) => { const r = Math.floor(i / 10), j = i % 10, m = Math.min(10, iso.length - r * 10);
+      P[g] = { x: W / 2 + (j - (m - 1) / 2) * 86, y: yIso + 26 * r }; });
+    cur = { nodes, links, P, iso, yIso, comps };
+    render();
+    const ncb = links.filter((l) => l.co).length, nst = links.filter((l) => l.st).length;
+    $("#pLegend").innerHTML = `${esc(gene)}: ${num(n)} of ${num(D.total)} high-confidence partners shown (fused score ≥ 0.95, on the map; ranked by fused score), ${num(ncb)} co-binding and ${num(nst)} STRING links. Built as Fig. 6d of the paper. Click a partner to open it; drag to move.
+      <div class="leg">${Object.entries(FUNC_COL).filter(([f]) => nodes.some((x) => D.func[x[1]] === f)).map(([f, c]) => `<span><i class="sw" style="background:${c}"></i>${esc(f)}</span>`).join("")}<span class="muted">(fill = function)</span></div>
+      <div class="leg">${[...new Set(nodes.map((x) => x[2]))].sort((a, b) => a - b).map((c) => `<span><i class="sw ring" style="border-color:${ring(c)}"></i>${esc(c >= 0 ? D.comp[c] : "not assigned")}</span>`).join("")}<span class="muted">(ring = compartment in the map)</span></div>
+      <div class="leg"><span><i class="sw dot" style="width:15px;height:15px"></i>≤ 5 other baits (bold)</span><span><i class="sw dot" style="width:11px;height:11px"></i>6–30</span><span><i class="sw dot" style="width:8px;height:8px"></i>> 30</span>
+      <span><i class="ln co"></i>co-bound in the atlas (cosine ≥ 0.5; width = similarity)</span><span><i class="ln st"></i>STRING (combined score ≥ 700)</span><span>* known non-proximity interactor of ${esc(gene)}</span></div>`;
+  };
+
+  const render = () => {
+    const { nodes, links, P, iso, yIso } = cur;
+    let s = `<g class="links">`;
+    links.forEach((l, li) => {
+      const a = P[l.s], b = P[l.t];
+      if (l.st) s += `<line data-l="${li}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#a9a7a0" stroke-width="1" stroke-dasharray="4 3" stroke-opacity="0.9"/>`;
+      if (l.co) s += `<line data-l="${li}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#4f6f9f" stroke-width="${(0.8 + 4 * (l.co - 0.5)).toFixed(2)}" stroke-opacity="0.75"/>`;
+    });
+    s += `</g>`;
+    if (iso.length) s += `<text x="${W / 2}" y="${(yIso - 26).toFixed(0)}" text-anchor="middle" class="sub">partners without a co-binding or STRING link</text>`;
+    s += `<g class="nodes">`;
+    nodes.forEach((x, i) => {
+      const p = P[i], r = SPEC_R[SPEC(x[3])], bold = x[3] <= 5;
+      s += `<g class="node" data-i="${i}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${FUNC_COL[D.func[x[1]]] || "#bdbcb6"}" stroke="${ring(x[2])}" stroke-width="2.6"/>
+        <text x="${p.x.toFixed(1)}" y="${(p.y - r - 4).toFixed(1)}" text-anchor="middle" class="halo${bold ? " b" : ""}">${esc(x[0])}${x[4] ? "*" : ""}</text>
+        <text x="${p.x.toFixed(1)}" y="${(p.y - r - 4).toFixed(1)}" text-anchor="middle"${bold ? ' class="b"' : ""}>${esc(x[0])}${x[4] ? "*" : ""}</text></g>`;
+    });
+    svg.innerHTML = s + `</g>`;
+  };
+
+  const info = (i) => {
+    const x = cur.nodes[i], k = cur.links.filter((l) => l.s === i || l.t === i);
+    return `<b>${esc(x[0])}</b>${x[4] ? ` <span class="muted">(known non-proximity interactor)</span>` : ""}<br>${esc(D.func[x[1]])} · <span class="muted">${esc(x[2] >= 0 ? D.comp[x[2]] : "not assigned")}</span>
+      <br>best fused score ${(x[5] / 100).toFixed(2)}; called by ${num(x[3])} other bait${x[3] === 1 ? "" : "s"}
+      <br>${k.filter((l) => l.co).length} co-binding, ${k.filter((l) => l.st).length} STRING link${k.filter((l) => l.st).length === 1 ? "" : "s"}`;
+  };
+  let drag = null, moved = false;
+  const pt = (ev) => { const r = svg.getBoundingClientRect(); return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * H / r.height }; };
+  const hilite = (i) => {
+    svg.classList.toggle("focus", i != null);
+    svg.querySelectorAll(".node.hi, line.hi").forEach((e) => e.classList.remove("hi"));
+    if (i == null) return;
+    const nb = new Set([i]);
+    cur.links.forEach((l, li) => { if (l.s === i || l.t === i) { nb.add(l.s); nb.add(l.t); svg.querySelectorAll(`line[data-l="${li}"]`).forEach((e) => e.classList.add("hi")); } });
+    nb.forEach((j) => svg.querySelector(`.node[data-i="${j}"]`).classList.add("hi"));
+  };
+  svg.addEventListener("pointerdown", (ev) => { const n = ev.target.closest(".node"); if (!n) return; drag = +n.dataset.i; moved = false; svg.setPointerCapture(ev.pointerId); });
+  svg.addEventListener("pointermove", (ev) => {
+    if (drag != null) { const p = pt(ev); cur.P[drag] = { x: Math.max(15, Math.min(W - 15, p.x)), y: Math.max(15, Math.min(H - 10, p.y)) }; moved = true; render(); hilite(drag); tip.hidden = true; return; }
+    const n = ev.target.closest(".node"); if (!n) { hilite(null); tip.hidden = true; return; }
+    const i = +n.dataset.i; hilite(i); tip.hidden = false; tip.innerHTML = info(i);
+    tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 10 + "px";
+  });
+  svg.addEventListener("pointerup", () => { const i = drag; drag = null; if (i != null && !moved) { tip.hidden = true; location.hash = `#/gene/${encodeURIComponent(cur.nodes[i][0])}`; } });
+  svg.addEventListener("pointerleave", () => { if (drag == null) { hilite(null); tip.hidden = true; } });
+  ["#pMax", "#pCo", "#pStr"].forEach((id) => $(id).addEventListener("change", build));
+  const save = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
+  $("#pTsv").addEventListener("click", () => {
+    const rows = ["partner\tfunction_class\tcompartment\tother_baits_calling\tknown_non_PL_interactor\tbest_fused_score\tlinked_to\tlink_type"];
+    cur.nodes.forEach((x, i) => {
+      const ls = cur.links.filter((l) => l.s === i || l.t === i);
+      const to = ls.map((l) => cur.nodes[l.s === i ? l.t : l.s][0]).join(";"), ty = ls.map((l) => [l.co ? `co-binding ${l.co.toFixed(2)}` : "", l.st ? `STRING ${l.st}` : ""].filter(Boolean).join("+")).join(";");
+      rows.push([x[0], D.func[x[1]], x[2] >= 0 ? D.comp[x[2]] : "", x[3], x[4] ? "yes" : "no", (x[5] / 100).toFixed(2), to, ty].join("\t"));
+    });
+    save(`${gene}_partner_network.tsv`, rows.join("\n") + "\n", "text/tab-separated-values");
+  });
+  $("#pSvg").addEventListener("click", () => {
+    const cs = getComputedStyle(document.documentElement);
+    let x = svg.outerHTML.replace(/var\(--([a-z0-9]+)\)/g, (m, v) => cs.getPropertyValue(`--${v}`).trim() || "#888");
+    x = x.replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="10" `);
+    save(`${gene}_partner_network.svg`, x, "image/svg+xml");
+  });
+  build();
+}
+
+/* Network tab: the Fig. 6d-style partner network for baits with high-confidence partners, otherwise (or on request)
+   the bait-partner network around the gene. */
+async function networkTab(gene) {
+  const el = $("#tab");
+  el.innerHTML = `<p class="muted">Loading network…</p>`;
+  const D = await getJSON(`data/partnernet/${safe(gene)}.json`);
+  if (!D || D.shown < 2) { egoTab(gene, el); return; }
+  el.innerHTML = `<div class="tabs sub"><button data-v="p" class="on">Partner network (as Fig. 6d)</button><button data-v="e">Bait–partner links</button></div><div id="netview"></div>`;
+  const view = $("#netview");
+  const show = (v) => { el.querySelectorAll(".tabs.sub button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); v === "p" ? partnerTab(gene, view, D) : egoTab(gene, view); };
+  el.querySelectorAll(".tabs.sub button").forEach((b) => b.addEventListener("click", () => show(b.dataset.v)));
+  show("p");
 }

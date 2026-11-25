@@ -178,11 +178,11 @@ async function genePage(gene, tab) {
     <div class="tabs">${bait ? `<button data-t="bait">As bait</button>` : ""}${prot ? `<button data-t="prot">As binding protein</button>` : ""}<button data-t="net">Network</button></div>
     <div id="tab"></div>`;
   const show = (t) => {
-    document.querySelectorAll(".tabs button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
+    document.querySelectorAll(".tabs:not(.sub) button").forEach((b) => b.classList.toggle("on", b.dataset.t === t));
     $("#tooltip").hidden = true;
     if (t === "bait") baitTab(bait); else if (t === "net") networkTab(g); else protTab(prot);
   };
-  document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => show(b.dataset.t)));
+  document.querySelectorAll(".tabs:not(.sub) button").forEach((b) => b.addEventListener("click", () => show(b.dataset.t)));
   show(tab === "net" ? "net" : tab === "prot" && prot ? "prot" : bait ? "bait" : "prot");
 }
 
