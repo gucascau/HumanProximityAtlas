@@ -274,37 +274,47 @@ function groupLayout(ids, links, box) {
   return P;
 }
 
-async function partnerTab(gene, host, D) {
+/* Fig. 6d-style network. mode "partner": the bait's high-confidence partners (data/partnernet); mode "neighbour": the
+   protein (node 0, outlined) and its co-binding neighbours (data/neighbournet). */
+async function figNetTab(gene, host, D, mode) {
+  const nb = mode === "neighbour", opts = nb ? [10, 20, 30] : [20, 40, 60, 80];
+  const nAll = D.nodes.length - (nb ? 1 : 0), def = nb ? 30 : Math.min(80, Math.max(20, Math.ceil(D.shown / 20) * 20));
   host.innerHTML = `<div class="toolbar">
-      <label>Partners <select class="field" id="pMax">${[20, 40, 60, 80].map((v) => `<option${v === Math.min(80, Math.max(20, Math.ceil(D.shown / 20) * 20)) ? " selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label>${nb ? "Neighbours" : "Partners"} <select class="field" id="pMax">${opts.map((v) => `<option${v === def ? " selected" : ""}>${v}</option>`).join("")}</select></label>
       <label><input type="checkbox" id="pCo" checked> co-binding links</label>
       <label><input type="checkbox" id="pStr" checked> STRING links</label>
-      <span style="margin-left:auto"></span><button class="btn" id="pTsv">Partners (TSV)</button><button class="btn" id="pSvg">SVG</button></div>
-    <div class="netwrap"><svg id="psvg" viewBox="0 0 960 640" role="img" aria-label="Partner network of ${esc(gene)}"></svg></div>
+      <span style="margin-left:auto"></span><button class="btn" id="pTsv">${nb ? "Neighbours" : "Partners"} (TSV)</button><button class="btn" id="pSvg">SVG</button></div>
+    <div class="netwrap"><svg id="psvg" viewBox="0 0 960 640" role="img" aria-label="${nb ? "Co-binding neighbours" : "Partner network"} of ${esc(gene)}"></svg></div>
     <div class="netlegend small muted" id="pLegend"></div>`;
-  const svg = $("#psvg"), tip = $("#tooltip"), W = 960, H = 640;
+  const svg = $("#psvg"), tip = $("#tooltip"), W = 960;
+  let H = 640;
   const ring = (c) => c >= 0 ? (COMP_COL[D.comp[c]] || "#b4b2a9") : "#b4b2a9";
+  const specN = (x) => x[3];                                  // partner: other baits calling; neighbour: baits calling
   let cur = null;
 
   const build = () => {
     const nmax = +$("#pMax").value, co = $("#pCo").checked, stg = $("#pStr").checked;
-    const nodes = D.nodes.slice(0, nmax), n = nodes.length;
+    const nodes = D.nodes.slice(0, nmax + (nb ? 1 : 0)), n = nodes.length;
     const links = D.edges.filter((e) => e[0] < n && e[1] < n && ((co && e[2] > 0) || (stg && e[3] > 0)))
       .map((e) => ({ s: e[0], t: e[1], co: co && e[2] > 0 ? e[2] / 100 : 0, st: stg && e[3] > 0 ? e[3] : 0 }));
     const adj = nodes.map(() => []); links.forEach((l) => { adj[l.s].push(l.t); adj[l.t].push(l.s); });
     const comps = components(n, adj), linked = new Set(comps.flat());
-    const iso = nodes.map((_, i) => i).filter((i) => !linked.has(i)).sort((a, b) => (nodes[a][1] - nodes[b][1]) || nodes[a][0].localeCompare(nodes[b][0]));
+    const iso = nodes.map((_, i) => i).filter((i) => !linked.has(i))
+      .sort((a, b) => (nb && (a === 0) !== (b === 0) ? (a === 0 ? -1 : 1) : 0) || (nodes[a][1] - nodes[b][1]) || nodes[a][0].localeCompare(nodes[b][0]));
+    const isoRows = Math.ceil(iso.length / 10);
+    H = comps.length ? 640 : Math.max(150, 90 + 26 * isoRows);          // shrink the canvas when nothing is linked
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const yIso = comps.length ? H - 22 - 26 * Math.max(0, isoRows - 1) : 70;
     const P = new Array(n);
-    const isoRows = Math.ceil(iso.length / 10), yIso = H - 22 - 26 * Math.max(0, isoRows - 1);
     const mainBox = { x0: 50, x1: comps.length > 1 ? 690 : 900, y0: 30, y1: (iso.length ? yIso - 50 : H - 30) };
     comps.forEach((c, ci) => {
       const loc = new Map(c.map((g, i) => [g, i]));
       const ll = links.filter((l) => loc.has(l.s) && loc.has(l.t)).map((l) => ({ s: loc.get(l.s), t: loc.get(l.t), w: l.co ? 1 + l.co : 0.8 }));
       let box = mainBox;
       if (ci > 0) {                                          // smaller groups stacked in the right column
-        const k = ci - 1, h = c.length > 2 ? 90 : 34, y0 = 40 + comps.slice(1, ci).reduce((a, cc) => a + (cc.length > 2 ? 90 : 34) + 26, 0);
+        const h = c.length > 2 ? 90 : 34, y0 = 40 + comps.slice(1, ci).reduce((a, cc) => a + (cc.length > 2 ? 90 : 34) + 26, 0);
         box = { x0: 760, x1: 910, y0, y1: y0 + h };
-        if (box.y1 > mainBox.y1) box = { x0: 760, x1: 910, y0: mainBox.y1 - h, y1: mainBox.y1 };   // overflow: last slot
+        if (box.y1 > mainBox.y1) box = { x0: 760, x1: 910, y0: mainBox.y1 - h, y1: mainBox.y1 };
       }
       groupLayout(c, ll, box).forEach((p, i) => { P[c[i]] = p; });
     });
@@ -313,11 +323,14 @@ async function partnerTab(gene, host, D) {
     cur = { nodes, links, P, iso, yIso, comps };
     render();
     const ncb = links.filter((l) => l.co).length, nst = links.filter((l) => l.st).length;
-    $("#pLegend").innerHTML = `${esc(gene)}: ${num(n)} of ${num(D.total)} high-confidence partners shown (fused score ≥ 0.95, on the map; ranked by fused score), ${num(ncb)} co-binding and ${num(nst)} STRING links. Built as Fig. 6d of the paper. Click a partner to open it; drag to move.
+    const head = nb
+      ? `${esc(gene)} (outlined) and its ${num(n - 1)} closest co-binding neighbours: the proteins called by the most similar set of baits (cosine similarity of atlas binding profiles ≥ 0.3), with ${num(ncb)} co-binding links (each protein's 3 strongest, cosine ≥ 0.5) and ${num(nst)} STRING links. Drawn as Fig. 6d of the paper.`
+      : `${esc(gene)}: ${num(n)} of ${num(D.total)} high-confidence partners shown (fused score ≥ 0.95, on the map; ranked by fused score), ${num(ncb)} co-binding and ${num(nst)} STRING links. Built as Fig. 6d of the paper.`;
+    $("#pLegend").innerHTML = `${head} Click a protein to open it; drag to move.
       <div class="leg">${Object.entries(FUNC_COL).filter(([f]) => nodes.some((x) => D.func[x[1]] === f)).map(([f, c]) => `<span><i class="sw" style="background:${c}"></i>${esc(f)}</span>`).join("")}<span class="muted">(fill = function)</span></div>
-      <div class="leg">${[...new Set(nodes.map((x) => x[2]))].sort((a, b) => a - b).map((c) => `<span><i class="sw ring" style="border-color:${ring(c)}"></i>${esc(c >= 0 ? D.comp[c] : "not assigned")}</span>`).join("")}<span class="muted">(ring = compartment in the map)</span></div>
-      <div class="leg"><span><i class="sw dot" style="width:15px;height:15px"></i>≤ 5 other baits (bold)</span><span><i class="sw dot" style="width:11px;height:11px"></i>6–30</span><span><i class="sw dot" style="width:8px;height:8px"></i>> 30</span>
-      <span><i class="ln co"></i>co-bound in the atlas (cosine ≥ 0.5; width = similarity)</span><span><i class="ln st"></i>STRING (combined score ≥ 700)</span><span>* known non-proximity interactor of ${esc(gene)}</span></div>`;
+      <div class="leg">${[...new Set(nodes.map((x) => x[2]))].sort((a, b) => a - b).map((c) => `<span><i class="sw ring" style="border-color:${ring(c)}"></i>${esc(c >= 0 ? D.comp[c] : "not on the map")}</span>`).join("")}<span class="muted">(ring = compartment in the map)</span></div>
+      <div class="leg"><span><i class="sw dot" style="width:15px;height:15px"></i>≤ 5 ${nb ? "" : "other "}baits calling (bold)</span><span><i class="sw dot" style="width:11px;height:11px"></i>6–30</span><span><i class="sw dot" style="width:8px;height:8px"></i>> 30</span>
+      <span><i class="ln co"></i>co-bound in the atlas (cosine ≥ 0.5; width = similarity)</span><span><i class="ln st"></i>STRING (combined score ≥ 700)</span>${nb ? "" : `<span>* known non-proximity interactor of ${esc(gene)}</span>`}</div>`;
   };
 
   const render = () => {
@@ -329,22 +342,24 @@ async function partnerTab(gene, host, D) {
       if (l.co) s += `<line data-l="${li}" x1="${a.x.toFixed(1)}" y1="${a.y.toFixed(1)}" x2="${b.x.toFixed(1)}" y2="${b.y.toFixed(1)}" stroke="#4f6f9f" stroke-width="${(0.8 + 4 * (l.co - 0.5)).toFixed(2)}" stroke-opacity="0.75"/>`;
     });
     s += `</g>`;
-    if (iso.length) s += `<text x="${W / 2}" y="${(yIso - 26).toFixed(0)}" text-anchor="middle" class="sub">partners without a co-binding or STRING link</text>`;
+    if (iso.length) s += `<text x="${W / 2}" y="${(yIso - 26).toFixed(0)}" text-anchor="middle" class="sub">${cur.comps.length ? `${nb ? "proteins" : "partners"} without a co-binding or STRING link` : `no co-binding or STRING links among these ${nb ? "proteins" : "partners"}`}</text>`;
     s += `<g class="nodes">`;
     nodes.forEach((x, i) => {
-      const p = P[i], r = SPEC_R[SPEC(x[3])], bold = x[3] <= 5;
-      s += `<g class="node" data-i="${i}"><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${FUNC_COL[D.func[x[1]]] || "#bdbcb6"}" stroke="${ring(x[2])}" stroke-width="2.6"/>
-        <text x="${p.x.toFixed(1)}" y="${(p.y - r - 4).toFixed(1)}" text-anchor="middle" class="halo${bold ? " b" : ""}">${esc(x[0])}${x[4] ? "*" : ""}</text>
-        <text x="${p.x.toFixed(1)}" y="${(p.y - r - 4).toFixed(1)}" text-anchor="middle"${bold ? ' class="b"' : ""}>${esc(x[0])}${x[4] ? "*" : ""}</text></g>`;
+      const p = P[i], q = nb && i === 0, r = q ? 10 : SPEC_R[SPEC(specN(x))], bold = q || specN(x) <= 5;
+      const lab = `${esc(x[0])}${!nb && x[4] ? "*" : ""}`;
+      s += `<g class="node${q ? " centre" : ""}" data-i="${i}">${q ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4.5}" fill="none" stroke="var(--ink)" stroke-width="2"/>` : ""}<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}" fill="${FUNC_COL[D.func[x[1]]] || "#bdbcb6"}" stroke="${ring(x[2])}" stroke-width="2.6"/>
+        <text x="${p.x.toFixed(1)}" y="${(p.y - r - (q ? 8 : 4)).toFixed(1)}" text-anchor="middle" class="halo${bold ? " b" : ""}${q ? " cl" : ""}">${lab}</text>
+        <text x="${p.x.toFixed(1)}" y="${(p.y - r - (q ? 8 : 4)).toFixed(1)}" text-anchor="middle" class="${bold ? "b" : ""}${q ? " cl" : ""}">${lab}</text></g>`;
     });
     svg.innerHTML = s + `</g>`;
   };
 
   const info = (i) => {
     const x = cur.nodes[i], k = cur.links.filter((l) => l.s === i || l.t === i);
-    return `<b>${esc(x[0])}</b>${x[4] ? ` <span class="muted">(known non-proximity interactor)</span>` : ""}<br>${esc(D.func[x[1]])} · <span class="muted">${esc(x[2] >= 0 ? D.comp[x[2]] : "not assigned")}</span>
-      <br>best fused score ${(x[5] / 100).toFixed(2)}; called by ${num(x[3])} other bait${x[3] === 1 ? "" : "s"}
-      <br>${k.filter((l) => l.co).length} co-binding, ${k.filter((l) => l.st).length} STRING link${k.filter((l) => l.st).length === 1 ? "" : "s"}`;
+    const ks = k.filter((l) => l.st).length;
+    return `<b>${esc(x[0])}</b>${!nb && x[4] ? ` <span class="muted">(known non-proximity interactor)</span>` : ""}<br>${esc(D.func[x[1]])} · <span class="muted">${esc(x[2] >= 0 ? D.comp[x[2]] : "not on the map")}</span>
+      <br>${nb ? (i === 0 ? "query protein" : `co-binding similarity to ${esc(gene)} ${(x[5] / 100).toFixed(2)}`) : `best fused score ${(x[5] / 100).toFixed(2)}`}; called by ${num(x[3])} ${nb ? "" : "other "}bait${x[3] === 1 ? "" : "s"}
+      <br>${k.filter((l) => l.co).length} co-binding, ${ks} STRING link${ks === 1 ? "" : "s"}`;
   };
   let drag = null, moved = false;
   const pt = (ev) => { const r = svg.getBoundingClientRect(); return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * H / r.height }; };
@@ -352,9 +367,9 @@ async function partnerTab(gene, host, D) {
     svg.classList.toggle("focus", i != null);
     svg.querySelectorAll(".node.hi, line.hi").forEach((e) => e.classList.remove("hi"));
     if (i == null) return;
-    const nb = new Set([i]);
-    cur.links.forEach((l, li) => { if (l.s === i || l.t === i) { nb.add(l.s); nb.add(l.t); svg.querySelectorAll(`line[data-l="${li}"]`).forEach((e) => e.classList.add("hi")); } });
-    nb.forEach((j) => svg.querySelector(`.node[data-i="${j}"]`).classList.add("hi"));
+    const nbs = new Set([i]);
+    cur.links.forEach((l, li) => { if (l.s === i || l.t === i) { nbs.add(l.s); nbs.add(l.t); svg.querySelectorAll(`line[data-l="${li}"]`).forEach((e) => e.classList.add("hi")); } });
+    nbs.forEach((j) => svg.querySelector(`.node[data-i="${j}"]`).classList.add("hi"));
   };
   svg.addEventListener("pointerdown", (ev) => { const n = ev.target.closest(".node"); if (!n) return; drag = +n.dataset.i; moved = false; svg.setPointerCapture(ev.pointerId); });
   svg.addEventListener("pointermove", (ev) => {
@@ -363,38 +378,47 @@ async function partnerTab(gene, host, D) {
     const i = +n.dataset.i; hilite(i); tip.hidden = false; tip.innerHTML = info(i);
     tip.style.left = ev.clientX + 14 + "px"; tip.style.top = ev.clientY + 10 + "px";
   });
-  svg.addEventListener("pointerup", () => { const i = drag; drag = null; if (i != null && !moved) { tip.hidden = true; location.hash = `#/gene/${encodeURIComponent(cur.nodes[i][0])}`; } });
+  svg.addEventListener("pointerup", () => { const i = drag; drag = null; if (i != null && !moved && !(nb && i === 0)) { tip.hidden = true; location.hash = `#/gene/${encodeURIComponent(cur.nodes[i][0])}?tab=net`; } });
   svg.addEventListener("pointerleave", () => { if (drag == null) { hilite(null); tip.hidden = true; } });
   ["#pMax", "#pCo", "#pStr"].forEach((id) => $(id).addEventListener("change", build));
   const save = (name, text, type) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); };
   $("#pTsv").addEventListener("click", () => {
-    const rows = ["partner\tfunction_class\tcompartment\tother_baits_calling\tknown_non_PL_interactor\tbest_fused_score\tlinked_to\tlink_type"];
+    const rows = [`protein\tfunction_class\tcompartment\t${nb ? "baits_calling\tsimilarity_to_query" : "other_baits_calling\tknown_non_PL_interactor\tbest_fused_score"}\tlinked_to\tlink_type`];
     cur.nodes.forEach((x, i) => {
       const ls = cur.links.filter((l) => l.s === i || l.t === i);
       const to = ls.map((l) => cur.nodes[l.s === i ? l.t : l.s][0]).join(";"), ty = ls.map((l) => [l.co ? `co-binding ${l.co.toFixed(2)}` : "", l.st ? `STRING ${l.st}` : ""].filter(Boolean).join("+")).join(";");
-      rows.push([x[0], D.func[x[1]], x[2] >= 0 ? D.comp[x[2]] : "", x[3], x[4] ? "yes" : "no", (x[5] / 100).toFixed(2), to, ty].join("\t"));
+      rows.push([x[0], D.func[x[1]], x[2] >= 0 ? D.comp[x[2]] : "", x[3], nb ? (x[5] / 100).toFixed(2) : (x[4] ? "yes" : "no"), ...(nb ? [] : [(x[5] / 100).toFixed(2)]), to, ty].join("\t"));
     });
-    save(`${gene}_partner_network.tsv`, rows.join("\n") + "\n", "text/tab-separated-values");
+    save(`${gene}_${nb ? "cobinding_neighbours" : "partner_network"}.tsv`, rows.join("\n") + "\n", "text/tab-separated-values");
   });
   $("#pSvg").addEventListener("click", () => {
     const cs = getComputedStyle(document.documentElement);
     let x = svg.outerHTML.replace(/var\(--([a-z0-9]+)\)/g, (m, v) => cs.getPropertyValue(`--${v}`).trim() || "#888");
     x = x.replace("<svg ", `<svg xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" font-size="10" `);
-    save(`${gene}_partner_network.svg`, x, "image/svg+xml");
+    save(`${gene}_${nb ? "cobinding_neighbours" : "partner_network"}.svg`, x, "image/svg+xml");
   });
   build();
 }
 
-/* Network tab: the Fig. 6d-style partner network for baits with high-confidence partners, otherwise (or on request)
-   the bait-partner network around the gene. */
+/* Network tab. Views: "Partners as bait" (baits with >= 2 high-confidence partners; Fig. 6d), "Co-binding
+   neighbours" (every binding protein; Fig. 6d style) and "Bait–partner links" (the original star view). */
 async function networkTab(gene) {
   const el = $("#tab");
   el.innerHTML = `<p class="muted">Loading network…</p>`;
-  const D = await getJSON(`data/partnernet/${safe(gene)}.json`);
-  if (!D || D.shown < 2) { egoTab(gene, el); return; }
-  el.innerHTML = `<div class="tabs sub"><button data-v="p" class="on">Partner network (as Fig. 6d)</button><button data-v="e">Bait–partner links</button></div><div id="netview"></div>`;
+  const entry = (typeof GENESET !== "undefined" && GENESET) ? GENESET.get(gene.toUpperCase()) : null;
+  const isBait = !entry || entry[1], isProt = !entry || entry[2];
+  const [P, Nb] = await Promise.all([isBait ? getJSON(`data/partnernet/${safe(gene)}.json`) : null,
+                                     isProt ? getJSON(`data/neighbournet/${safe(gene)}.json`) : null]);
+  const views = [];
+  if (P && P.shown >= 2) views.push(["p", "Partners as bait (as Fig. 6d)"]);
+  if (Nb && Nb.nodes.length >= 2) views.push(["n", "Co-binding neighbours"]);
+  views.push(["e", "Bait–partner links"]);
+  el.innerHTML = `<div class="tabs sub">${views.map(([v, l]) => `<button data-v="${v}">${l}</button>`).join("")}</div><div id="netview"></div>`;
   const view = $("#netview");
-  const show = (v) => { el.querySelectorAll(".tabs.sub button").forEach((b) => b.classList.toggle("on", b.dataset.v === v)); v === "p" ? partnerTab(gene, view, D) : egoTab(gene, view); };
+  const show = (v) => {
+    el.querySelectorAll(".tabs.sub button").forEach((b) => b.classList.toggle("on", b.dataset.v === v));
+    if (v === "p") figNetTab(gene, view, P, "partner"); else if (v === "n") figNetTab(gene, view, Nb, "neighbour"); else egoTab(gene, view);
+  };
   el.querySelectorAll(".tabs.sub button").forEach((b) => b.addEventListener("click", () => show(b.dataset.v)));
-  show("p");
+  show(views[0][0]);
 }
