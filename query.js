@@ -79,7 +79,8 @@ const QE = (() => {
   function standardise(header, rows, o, A) {
     const col = (c) => (c ? header.indexOf(c) : -1);
     let R = rows;
-    if (o.comparisonCol && o.comparison != null) { const i = col(o.comparisonCol); R = R.filter((r) => r[i] === o.comparison); }
+    const drop = { rows_in_file: rows.length };
+    if (o.comparisonCol && o.comparison != null) { const i = col(o.comparisonCol); R = R.filter((r) => r[i] === o.comparison); drop.other_comparisons = rows.length - R.length; }
     const gi = col(o.gene), si = col(o.score), pi = col(o.p), ci = col(o.called), ni = col("n_methods_hit");
     const info = { format: o.format, gene_col: o.gene, score_col: o.score || "", score_kind: o.kind, p_col: o.p || "" };
     const ms = o.minScore;
@@ -107,16 +108,25 @@ const QE = (() => {
     info.identifiers = fracAcc > 0.5 ? "UniProt accession" : "gene symbol";
     let unm = 0;
     t.forEach((x, k) => {
-      if (fracAcc > 0.5) { const g = ids[k] ? A.acc[ids[k].replace(/-\d+$/, "")] : null; x.gene = g || null; if (!g) unm++; }
+      // accessions the atlas does not know are kept under their accession (not on the map), not dropped
+      if (fracAcc > 0.5) { const a = ids[k] ? ids[k].replace(/-\d+$/, "") : null, g = a ? A.acc[a] : null; x.gene = g || a; if (a && !g) unm++; }
       else x.gene = ids[k];
     });
     if (fracAcc > 0.5) info.accessions_unmapped = unm;
     const bait = (o.bait || "").trim();
+    const n0 = t.length;
+    drop.no_identifier = t.filter((x) => !x.gene).length;
+    drop.bait = t.filter((x) => x.gene && x.gene === bait).length;
+    drop.biotin_carboxylases = t.filter((x) => x.gene && BACKGROUND.has(x.gene)).length;
     t = t.filter((x) => x.gene && !BACKGROUND.has(x.gene) && x.gene !== bait);
     // one row per gene: called first, then highest score (stable, NaN last)
     t.sort((a, b) => (b.called - a.called) || cmpDesc(a.score, b.score));
     const seen = new Set();
+    const n1 = t.length;
     t = t.filter((x) => (seen.has(x.gene) ? false : (seen.add(x.gene), true)));
+    drop.duplicates = n1 - t.length;
+    drop.used = t.length;
+    info.rows_dropped = drop;
     info.has_background = t.some((x) => !x.called);
     return { t, info };
   }
@@ -515,9 +525,20 @@ async function qRun(scroll) {
     if (!t.some((x) => x.called)) { qStatus(`No hits under the rule “${esc(info.call_rule)}”. Check the columns and thresholds under “How to read it”.`, true); out.innerHTML = ""; return; }
     const R = QE.query(t, A, info, { bait: QSTATE.opts.bait });
     qRender(R, A);
-    qStatus(`Read <b>${esc(QSTATE.source)}</b>: ${num(t.length)} proteins, ${num(R.info.called)} hits, ${num(R.info.mapped_calls)} on the atlas map. Results below ↓`);
+    qStatus(`Read <b>${esc(QSTATE.source)}</b>: ${num(info.rows_dropped.rows_in_file)} rows → ${num(t.length)} proteins used, ${num(R.info.called)} hits, ${num(R.info.mapped_calls)} of them on the atlas map. Results below ↓`);
     if (scroll && out.scrollIntoView) out.scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (e) { qError(e); }
+}
+
+function qRowsNote(I) {
+  const d = I.rows_dropped || {}, parts = [];
+  if (d.other_comparisons) parts.push(`${num(d.other_comparisons)} from other comparisons in the file`);
+  if (d.no_identifier) parts.push(`${num(d.no_identifier)} without a protein identifier`);
+  if (d.bait) parts.push(`the bait itself`);
+  if (d.biotin_carboxylases) parts.push(`${num(d.biotin_carboxylases)} endogenously biotinylated carboxylase${d.biotin_carboxylases > 1 ? "s" : ""} (PC, PCCA, PCCB, MCCC1, MCCC2, ACACA, ACACB)`);
+  if (d.duplicates) parts.push(`${num(d.duplicates)} repeated gene${d.duplicates > 1 ? "s" : ""} (the best row kept)`);
+  return `${num(d.rows_in_file)} rows read, ${num(d.used)} proteins used${parts.length ? `; removed: ${parts.join(", ")}` : ""}.
+    ${I.accessions_unmapped ? `${num(I.accessions_unmapped)} UniProt accessions are not in the atlas and are kept as proteins not on the map.` : ""}`;
 }
 
 function qRender(R, A) {
@@ -526,13 +547,13 @@ function qRender(R, A) {
   const selfRow = bait ? R.nearest.find((x) => x.bait.toUpperCase() === bait.toUpperCase()) : null;
   out.innerHTML = `
     <div class="tiles" style="margin-top:20px">
-      <div class="tile"><div class="v">${num(I.rows)}</div><div class="l">proteins read</div></div>
+      <div class="tile"><div class="v">${num(I.rows)}</div><div class="l">proteins used<br><span class="muted">of ${num(I.rows_dropped.rows_in_file)} rows</span></div></div>
       <div class="tile"><div class="v">${num(I.called)}</div><div class="l">hits</div></div>
       <div class="tile"><div class="v">${num(I.mapped_calls)}</div><div class="l">hits on the atlas map</div></div>
       <div class="tile"><div class="v">${num(I.background_size)}</div><div class="l">background proteins</div></div>
       <div class="tile"><div class="v small" style="font-size:15px">${esc(I.placement_top_compartment || "–")}</div><div class="l">placement</div></div></div>
     ${I.warnings.map((w) => `<p class="note">${esc(w)}</p>`).join("")}
-    <p class="small muted">Background: ${esc(I.background)}.</p>
+    <p class="small muted">${qRowsNote(I)} Background: ${esc(I.background)}.</p>
     ${QBENCH ? `<p class="note small">${qReliability(I)}</p>` : ""}
     <div class="grid2" style="margin-top:12px">
       <div class="card"><h3>Where your bait sits</h3><p class="small muted">Your hits (weighted by score) decomposed on the atlas neighbourhoods (non-negative least squares).</p>
