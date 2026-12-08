@@ -159,3 +159,7 @@ tbody tr:hover { background: var(--surface2); }
 .netlegend .ln { display: inline-block; width: 22px; height: 0; }
 .netlegend .ln.co { border-top: 2.5px solid #4f6f9f; }
 .netlegend .ln.st { border-top: 1.5px dashed #a9a7a0; }
+.field.drag, textarea.drag { outline: 2px dashed var(--brand); outline-offset: 2px; }
+textarea.field { font-size: .85rem; resize: vertical; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.1); }

@@ -277,7 +277,7 @@ function groupLayout(ids, links, box) {
 /* Fig. 6d-style network. mode "partner": the bait's high-confidence partners (data/partnernet); mode "neighbour": the
    protein (node 0, outlined) and its co-binding neighbours (data/neighbournet). */
 async function figNetTab(gene, host, D, mode) {
-  const nb = mode === "neighbour", opts = nb ? [10, 20, 30] : [20, 40, 60, 80];
+  const nb = mode === "neighbour", qm = mode === "query", opts = nb ? [10, 20, 30] : [20, 40, 60, 80];
   const nAll = D.nodes.length - (nb ? 1 : 0), def = nb ? 30 : Math.min(80, Math.max(20, Math.ceil(D.shown / 20) * 20));
   host.innerHTML = `<div class="toolbar">
       <label>${nb ? "Neighbours" : "Partners"} <select class="field" id="pMax">${opts.map((v) => `<option${v === def ? " selected" : ""}>${v}</option>`).join("")}</select></label>
@@ -323,7 +323,9 @@ async function figNetTab(gene, host, D, mode) {
     cur = { nodes, links, P, iso, yIso, comps };
     render();
     const ncb = links.filter((l) => l.co).length, nst = links.filter((l) => l.st).length;
-    const head = nb
+    const head = qm
+      ? `Your top ${num(n)} hits on the map (of ${num(D.total)}; ranked by ${esc(D.query.score)}), with ${num(ncb)} co-binding links (cosine similarity of their atlas binding profiles ≥ 0.5) and ${num(nst)} STRING links. Drawn as Fig. 6d of the paper.`
+      : nb
       ? `${esc(gene)} (outlined) and its ${num(n - 1)} closest co-binding neighbours: the proteins called by the most similar set of baits (cosine similarity of atlas binding profiles ≥ 0.3), with ${num(ncb)} co-binding links (each protein's 3 strongest, cosine ≥ 0.5) and ${num(nst)} STRING links. Drawn as Fig. 6d of the paper.`
       : `${esc(gene)}: ${num(n)} of ${num(D.total)} high-confidence partners shown (fused score ≥ 0.95, on the map; ranked by fused score), ${num(ncb)} co-binding and ${num(nst)} STRING links. Built as Fig. 6d of the paper.`;
     $("#pLegend").innerHTML = `${head} Click a protein to open it; drag to move.
@@ -358,7 +360,7 @@ async function figNetTab(gene, host, D, mode) {
     const x = cur.nodes[i], k = cur.links.filter((l) => l.s === i || l.t === i);
     const ks = k.filter((l) => l.st).length;
     return `<b>${esc(x[0])}</b>${!nb && x[4] ? ` <span class="muted">(known non-proximity interactor)</span>` : ""}<br>${esc(D.func[x[1]])} · <span class="muted">${esc(x[2] >= 0 ? D.comp[x[2]] : "not on the map")}</span>
-      <br>${nb ? (i === 0 ? "query protein" : `co-binding similarity to ${esc(gene)} ${(x[5] / 100).toFixed(2)}`) : `best fused score ${(x[5] / 100).toFixed(2)}`}; called by ${num(x[3])} ${nb ? "" : "other "}bait${x[3] === 1 ? "" : "s"}
+      <br>${qm ? `your ${esc(D.query.score)} ${(x[5] / 100).toFixed(2)}; called by ${num(x[3])} atlas bait${x[3] === 1 ? "" : "s"}` : nb ? (i === 0 ? "query protein" : `co-binding similarity to ${esc(gene)} ${(x[5] / 100).toFixed(2)}`) : `best fused score ${(x[5] / 100).toFixed(2)}`}${qm ? "" : `; called by ${num(x[3])} ${nb ? "" : "other "}bait${x[3] === 1 ? "" : "s"}`}
       <br>${k.filter((l) => l.co).length} co-binding, ${ks} STRING link${ks === 1 ? "" : "s"}`;
   };
   let drag = null, moved = false;

@@ -139,10 +139,11 @@ function home() {
       then combined the studies into a map that places ${num(s.assigned)} proteins in 20 subcellular neighbourhoods. Look up
       any bait or protein, see where poorly characterised proteins sit, or <a href="#/downloads">download</a> all tables.</p>
     </section>
-    <div class="grid4">
+    <div class="grid4 grid5">
       <a class="card" href="#/map"><h3>Proximity map →</h3><p class="muted">Explore ${num(s.mapped)} proteins arranged by their proximity profiles across ${num(s.baits)} baits, coloured by predicted compartment.</p></a>
       <a class="card" href="#/neighbourhoods"><h3>Neighbourhoods →</h3><p class="muted">Twenty proximity neighbourhoods with marker proteins, baits and disease-gene enrichment.</p></a>
       <a class="card" href="#/studies"><h3>Studies →</h3><p class="muted">The ${num(s.projects)} reanalysed projects with technology, cell line and reliability tier.</p></a>
+      <a class="card" href="#/query"><h3>Query your data →</h3><p class="muted">Project your own proximity-labelling results into the atlas: bait placement, enriched neighbourhoods, most similar published baits. Runs in your browser; nothing is uploaded.</p></a>
       <a class="card" href="#/toolkit"><h3>ProxLabToolkit →</h3><p class="muted">The consensus statistical framework used to score every comparison. Open source.</p></a>
     </div>
     <h2>Explore the cell</h2>
@@ -478,11 +479,12 @@ async function route() {
   else if (parts[0] === "map") await mapPage(query);
   else if (parts[0] === "neighbourhoods") await neighbourhoodsPage(query);
   else if (parts[0] === "studies") await studiesPage(query);
+  else if (parts[0] === "query") queryPage(query);
   else if (parts[0] === "downloads") downloadsPage();
   else if (parts[0] === "toolkit") toolkitPage();
   else if (parts[0] === "about") aboutPage();
   else home();
-  document.title = parts[0] === "gene" && parts[1] ? `${decodeURIComponent(parts[1])} · Human Proximity Atlas` : "Human Proximity Atlas";
+  document.title = parts[0] === "gene" && parts[1] ? `${decodeURIComponent(parts[1])} · Human Proximity Atlas` : parts[0] === "query" ? "Query your data · Human Proximity Atlas" : "Human Proximity Atlas";
 }
 
 (async function start() {
