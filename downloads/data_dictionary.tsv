@@ -37,7 +37,7 @@ file	column	description
 1_experiments/comparisons_excluded.tsv	comparison_id	Comparison identifier
 1_experiments/comparisons_excluded.tsv	collection	Source collection
 1_experiments/comparisons_excluded.tsv	bait_gene	Bait gene
-1_experiments/comparisons_excluded.tsv	qc_reason	Reason for exclusion (toolkit QC)
+1_experiments/comparisons_excluded.tsv	qc_reason	Reason for exclusion (toolkit QC, or not a proximity-labelling comparison)
 1_experiments/comparisons_excluded.tsv	raw_intensity_qc	Result of the method-independent raw-intensity QC
 1_experiments/comparisons_excluded.tsv	n_bait_samples	Bait replicates
 1_experiments/comparisons_excluded.tsv	n_control_samples	Control replicates

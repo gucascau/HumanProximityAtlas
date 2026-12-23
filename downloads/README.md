@@ -12,7 +12,7 @@ dependence correction for the combined P value.
 |---|---|---|---|
 | 1 Experiments | `1_experiments/projects.tsv` | 110 | Projects (data sets) analysed |
 | | `1_experiments/comparisons.tsv` | 691 | Bait-vs-control comparisons in the atlas |
-| | `1_experiments/comparisons_excluded.tsv` | 257 | Comparisons excluded by QC, with the reason |
+| | `1_experiments/comparisons_excluded.tsv` | 262 | Comparisons excluded by QC, with the reason |
 | | `1_experiments/comparison_statistics.tsv.gz` | 1,724,948 | Every tested protein in every comparison, with statistics and the call |
 | 2 Calls | `2_calls/calls.tsv.gz` | 157,149 | Calls: one row per comparison and called protein |
 | | `2_calls/pairs.tsv.gz` | 136,220 | Unique bait gene-protein pairs with prior evidence and reproducibility |
