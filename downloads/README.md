@@ -1,7 +1,7 @@
 # Human Proximity Atlas v1.0
 
 A reanalysis of public proximity-labelling proteomics (BioID, TurboID, miniTurbo, APEX) with ProxLabToolkit, integrated
-into bait-protein calls, a protein proximity map and disease applications. Release built 2026-11-14.
+into bait-protein calls, a protein proximity map and disease applications. Release built 2026-12-22.
 
 **Call rule:** adjusted P <= 0.05, log2 fold change > 0.25 and >= 3 intensity tests significant (ProxLabToolkit default). The bait protein itself is not counted. Statistics use ProxLabToolkit with the robust
 dependence correction for the combined P value.
@@ -11,21 +11,21 @@ dependence correction for the combined P value.
 | Layer | File | Rows | What it is |
 |---|---|---|---|
 | 1 Experiments | `1_experiments/projects.tsv` | 110 | Projects (data sets) analysed |
-| | `1_experiments/comparisons.tsv` | 696 | Bait-vs-control comparisons in the atlas |
-| | `1_experiments/comparisons_excluded.tsv` | 260 | Comparisons excluded by QC, with the reason |
-| | `1_experiments/comparison_statistics.tsv.gz` | 1,738,135 | Every tested protein in every comparison, with statistics and the call |
-| 2 Calls | `2_calls/calls.tsv.gz` | 159,028 | Calls: one row per comparison and called protein |
-| | `2_calls/pairs.tsv.gz` | 137,751 | Unique bait gene-protein pairs with prior evidence and reproducibility |
-| 3 Organisation | `3_organisation/protein_map.tsv` | 7,023 | Neighbourhood, compartment, confidence and neighbours per protein |
+| | `1_experiments/comparisons.tsv` | 691 | Bait-vs-control comparisons in the atlas |
+| | `1_experiments/comparisons_excluded.tsv` | 257 | Comparisons excluded by QC, with the reason |
+| | `1_experiments/comparison_statistics.tsv.gz` | 1,724,948 | Every tested protein in every comparison, with statistics and the call |
+| 2 Calls | `2_calls/calls.tsv.gz` | 157,149 | Calls: one row per comparison and called protein |
+| | `2_calls/pairs.tsv.gz` | 136,220 | Unique bait gene-protein pairs with prior evidence and reproducibility |
+| 3 Organisation | `3_organisation/protein_map.tsv` | 6,981 | Neighbourhood, compartment, confidence and neighbours per protein |
 | | `3_organisation/neighbourhoods.tsv` | 20 | The map's neighbourhoods |
-| | `3_organisation/bait_clusters.tsv` | 503 | Bait clusters by labelling profile |
-| | `3_organisation/compartment_cores.tsv` | 1,096 | Compartment-associated core proteins |
-| | `3_organisation/background_proteins.tsv` | 144 | Broadly bound proteins: an empirical background list |
+| | `3_organisation/bait_clusters.tsv` | 501 | Bait clusters by labelling profile |
+| | `3_organisation/compartment_cores.tsv` | 1,093 | Compartment-associated core proteins |
+| | `3_organisation/background_proteins.tsv` | 126 | Broadly bound proteins: an empirical background list |
 | 4 Applications | `4_applications/disease_*.tsv` | | Disease enrichment, prediction performance, candidates, ClinVar check |
-| | `4_applications/validation_candidates.tsv` | 190 | Shortlist for experimental validation |
+| | `4_applications/validation_candidates.tsv` | 211 | Shortlist for experimental validation |
 | | `4_applications/wt1_query_example/` | | Worked example: interpreting a new data set (WT1) against the atlas |
 
-`Supplementary_Tables/` holds the same tables as ST1-ST7 (.xlsx) for the manuscript. `data_dictionary.tsv` describes
+`Supplementary_Tables/` holds the manuscript's Supplementary Tables 1-8 (.xlsx; README and column descriptions in each). `data_dictionary.tsv` describes
 every column; `MANIFEST.tsv` lists rows, columns, MD5 checksum, source and generating script for each file.
 
 ## Identifiers

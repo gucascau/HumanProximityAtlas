@@ -1,28 +1,28 @@
 /* Human Proximity Atlas — schematic cell with the 20 proximity neighbourhoods (inline SVG, no libraries).
    cellFigure(nb, {selected, list, compact}) returns HTML; attachCell(root, nb, {navigate}) wires hover and click.
-   Each drawn structure carries data-c="<neighbourhood>"; neighbourhoods 6, 10 and 17 (abundant / low-specificity / broadly bound) are not drawn.
-   Numbers follow the map rebuilt on 2026-11-13 (proximity_map.py CURATED); re-curate NB_COL / NB_BADGE / the g() numbers
+   Each drawn structure carries data-c="<neighbourhood>"; neighbourhoods 6 and 10 (abundant / low-specificity) are not drawn.
+   Numbers follow the map rebuilt on 2026-12-22 without the five non-proximity-labelling comparisons (proximity_map.py CURATED); re-curate NB_COL / NB_BADGE / the g() numbers
    whenever the map is rebuilt. */
 "use strict";
 
 const NB_COL = {
   11: "#e34948",                                   // endolysosome / Golgi / vesicles
-  1: "#eb6834", 20: "#b8501f",                     // mitochondrion: matrix, membranes
+  1: "#eb6834", 17: "#f29a63", 20: "#b8501f",       // mitochondrion: matrix, inner membrane / IMS, outer membrane
   2: "#0f7a54", 18: "#3cc192",                     // ER membrane / nuclear envelope, ER lumen
   5: "#d18e00", 13: "#eda100",                     // plasma membrane: cell junctions, Rho GTPases / cortex
   12: "#d9568d",                                   // centrosome / cilium / cytoskeleton
-  3: "#6250d6", 9: "#4232a8", 14: "#8e83dc", 19: "#7a6fd0", // stress granule, ribosome, cytosol, proteasome
+  3: "#6250d6", 9: "#4232a8", 14: "#8e83dc",       // stress granule, ribosome, cytosol
   8: "#008300",                                    // nucleolus
-  7: "#2a78d6", 4: "#173f73", 15: "#4b93e0", 16: "#5065c4", // nucleoplasm (TF), chromatin co-reg., hnRNP, chromatin modifiers
-  6: "#9a988f", 10: "#9a988f", 17: "#9a988f"
+  7: "#2a78d6", 4: "#173f73", 15: "#4b93e0", 16: "#5065c4", 19: "#2b9ac9", // nucleoplasm (TF) / proteasome, chromatin co-reg., hnRNP, chromatin modifiers, DNA damage
+  6: "#9a988f", 10: "#9a988f"
 };
-const NB_NOT_DRAWN = new Set([6, 10, 17]);
+const NB_NOT_DRAWN = new Set([6, 10]);
 
 /* badge positions (viewBox 0 0 800 560) */
 const NB_BADGE = {
   11: [552, 300], 1: [614, 196], 15: [245, 290], 3: [520, 462], 2: [126, 418], 8: [340, 300], 7: [178, 322],
   20: [664, 168], 9: [540, 400], 5: [727, 300], 4: [214, 386], 18: [134, 304], 16: [420, 322], 12: [450, 190],
-  14: [168, 160], 13: [72, 250], 19: [440, 470]
+  14: [168, 160], 13: [72, 250], 19: [300, 236], 17: [560, 262]
 };
 
 function cellSVG() {
@@ -54,9 +54,9 @@ function cellSVG() {
   s += g(5, `<path d="${nbrD}" fill="none" stroke="${NB_COL[5]}" stroke-width="7" stroke-opacity=".45" stroke-linecap="round"/>
     <g stroke="${NB_COL[5]}" stroke-width="2.4">${junc}</g>`);
 
-  // cytosol (14) and proteasome barrels (19)
+  // cytosol (14) and proteasome barrels (7: nucleoplasm / proteasome)
   s += g(14, `<path d="${cellD}" fill="${NB_COL[14]}" fill-opacity=".13"/>`);
-  s += g(19, `${[[205, 150], [585, 138], [470, 520 - 50]].map(([x, y], i) => `<g transform="translate(${x},${y}) rotate(${i * 35 - 20})" fill="${NB_COL[19]}">
+  s += g(7, `${[[205, 150], [585, 138], [470, 520 - 50], [262, 352]].map(([x, y], i) => `<g transform="translate(${x},${y}) rotate(${i * 35 - 20})" fill="${NB_COL[7]}">
       <rect x="-9" y="-4" width="18" height="8" rx="3"/><rect x="-11" y="-6" width="3" height="12" rx="1"/><rect x="8" y="-6" width="3" height="12" rx="1"/></g>`).join("")}`);
 
   s += `<g clip-path="url(#cellClip)">`;
@@ -103,17 +103,20 @@ function cellSVG() {
   s += g(3, [[520, 462, 16, 0], [478, 496, 9, 1.3], [628, 262, 8, 2.1]].map(([x, y, r, k]) =>
     `<path d="${blob(x, y, r, k)}" fill="${NB_COL[3]}" fill-opacity=".55" stroke="${NB_COL[3]}" stroke-width="1.5" stroke-linejoin="round"/>`).join(""));
 
-  // mitochondria: matrix (1); inner membrane + cristae, outer membrane and peroxisome (20)
+  // mitochondria: matrix (1); inner membrane + cristae (17); outer membrane and peroxisome (20)
   const mitos = [[600, 200, 70, 32, -25], [652, 330, 44, 20, 75]];
   const cristae = (rx, ry) => { let d = ""; for (let x = -rx + 16; x < rx - 10; x += 14) { const h = ry * Math.sqrt(1 - (x / rx) ** 2) - 4; d += `M${x},${(-h).toFixed(1)} q5,${(h * 0.6).toFixed(1)} 0,${(h * 1.2).toFixed(1)} `; } return d; };
   s += g(1, mitos.map(([x, y, rx, ry, rot]) => `<ellipse cx="${x}" cy="${y}" rx="${rx - 7}" ry="${ry - 6}" transform="rotate(${rot} ${x} ${y})" fill="${NB_COL[1]}" fill-opacity=".35"/>`).join(""));
-  s += g(20, mitos.map(([x, y, rx, ry, rot]) => `<g transform="translate(${x},${y}) rotate(${rot})" fill="none" stroke="${NB_COL[20]}" stroke-width="3">
+  s += g(17, mitos.map(([x, y, rx, ry, rot]) => `<g transform="translate(${x},${y}) rotate(${rot})" fill="none" stroke="${NB_COL[17]}" stroke-width="3">
       <ellipse rx="${rx - 7}" ry="${ry - 6}"/><path d="${cristae(rx - 7, ry - 6)}" stroke-width="2.4"/></g>`).join(""));
   s += g(20, mitos.map(([x, y, rx, ry, rot]) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" transform="rotate(${rot} ${x} ${y})" fill="none" stroke="${NB_COL[20]}" stroke-width="4"/>`).join("") +
     `<circle cx="520" cy="150" r="11" fill="${NB_COL[20]}" fill-opacity=".25" stroke="${NB_COL[20]}" stroke-width="3"/><rect x="515" y="145" width="10" height="10" rx="2" fill="${NB_COL[20]}" fill-opacity=".6"/>`);
 
-  // nucleus: nucleoplasm (7), chromatin (4, 16), hnRNP / speckle bodies (15), nuclear bodies (16), nucleolus (8)
+  // nucleus: nucleoplasm (7), chromatin (4, 16), hnRNP / speckle bodies (15), nuclear bodies (16), nucleolus (8),
+  // DNA-damage foci (19)
   s += g(7, `<ellipse cx="300" cy="330" rx="148" ry="118" fill="${NB_COL[7]}" fill-opacity=".14"/>`);
+  s += g(19, [[300, 236, 0], [372, 254, 1], [228, 330, 2], [330, 410, 3]].map(([x, y, k]) => `<g transform="translate(${x},${y}) rotate(${k * 22})" stroke="${NB_COL[19]}" stroke-width="2.2" stroke-linecap="round">
+      <circle r="6.5" fill="${NB_COL[19]}" fill-opacity=".35"/><path d="M-11,0 H-7 M7,0 H11 M0,-11 V-7 M0,7 V11"/></g>`).join(""));
   const squig = (x, y, n, rot) => { let d = `M${x - n * 9},${y}`; for (let i = 0; i < n; i++) d += ` q4.5,${i % 2 ? 9 : -9} 9,0 t9,0`; return `<path d="${d}" transform="rotate(${rot} ${x} ${y})"/>`; };
   s += g(4, `<g fill="none" stroke="${NB_COL[4]}" stroke-width="5" stroke-linecap="round" stroke-opacity=".8">
     ${squig(214, 386, 3, -20)}${squig(268, 236, 3, 10)}${squig(352, 420, 3, 15)}</g>`);
@@ -151,7 +154,7 @@ function cellFigure(nb, opts = {}) {
     const low = NB_NOT_DRAWN.has(c.component);
     return `<li class="nbr${low ? " low" : ""}" data-c="${c.component}"><span class="num" style="background:${NB_COL[c.component]}">${c.component}</span>
       <span class="nm">${esc(c.name)}</span><span class="muted small">${num(c.n)}</span></li>`;
-  }).join("")}</ol><p class="small muted" style="margin:6px 0 0">6, 10 and 17 (abundant, low-specificity and broadly bound proteins) are not drawn.</p>` : "";
+  }).join("")}</ol><p class="small muted" style="margin:6px 0 0">6 and 10 (abundant and low-specificity proteins) are not drawn.</p>` : "";
   return `<div class="cellfig${opts.compact ? " compact" : ""}${list ? " withlist" : ""}" data-selected="${opts.selected || ""}">
     <div class="cellsvg">${cellSVG()}</div>${list ? `<div>${list}</div>` : ""}</div>`;
 }

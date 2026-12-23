@@ -38,7 +38,7 @@ file	column	description
 1_experiments/comparisons_excluded.tsv	collection	Source collection
 1_experiments/comparisons_excluded.tsv	bait_gene	Bait gene
 1_experiments/comparisons_excluded.tsv	qc_reason	Reason for exclusion (toolkit QC)
-1_experiments/comparisons_excluded.tsv	raw_intensity_qc	Result of the method-independent raw-intensity QC (Extended Data Fig. 8)
+1_experiments/comparisons_excluded.tsv	raw_intensity_qc	Result of the method-independent raw-intensity QC
 1_experiments/comparisons_excluded.tsv	n_bait_samples	Bait replicates
 1_experiments/comparisons_excluded.tsv	n_control_samples	Control replicates
 1_experiments/comparison_statistics.tsv.gz	comparison_id	Comparison identifier
@@ -134,7 +134,7 @@ file	column	description
 3_organisation/neighbourhoods.tsv	top_baits	Highest-weighted baits
 3_organisation/neighbourhoods.tsv	recovery_in_refits	Fraction of 100 refits on 80% of baits recovering the neighbourhood
 3_organisation/bait_clusters.tsv	bait_gene	Bait gene
-3_organisation/bait_clusters.tsv	cluster	Bait cluster (Fig. 4d)
+3_organisation/bait_clusters.tsv	cluster	Bait cluster (by labelling profile)
 3_organisation/bait_clusters.tsv	cluster_name	Curated cluster name
 3_organisation/bait_clusters.tsv	bait_function_class	Functional class of the bait
 3_organisation/bait_clusters.tsv	bait_location_class	Location class of the bait (UniProt)
@@ -200,9 +200,11 @@ file	column	description
 4_applications/disease_candidates_clinvar_check.tsv	top_candidates	Top 1% candidates
 4_applications/disease_candidates_clinvar_check.tsv	clinvar_only_in_top	Of these, ClinVar pathogenic genes outside OMIM training
 4_applications/disease_candidates_clinvar_check.tsv	P	Fisher P vs other proteins
+4_applications/disease_candidates_clinvar_check.tsv	q	Benjamini-Hochberg adjusted P across the disease classes
 4_applications/disease_candidates_clinvar_check.tsv	novel_candidates	Top candidates outside known disease complexes
 4_applications/disease_candidates_clinvar_check.tsv	clinvar_only_in_novel	Of these, ClinVar-supported
 4_applications/disease_candidates_clinvar_check.tsv	P_novel	Fisher P, candidates outside known complexes
+4_applications/disease_candidates_clinvar_check.tsv	q_novel	Benjamini-Hochberg adjusted P_novel across the disease classes
 4_applications/disease_candidates_clinvar_check.tsv	genes	ClinVar-supported candidates
 4_applications/disease_candidates_clinvar_check.tsv	genes_novel	ClinVar-supported candidates outside known complexes
 4_applications/validation_candidates.tsv	tier	A: no HPA imaging; B: HPA disagrees; C: HPA agrees (positive control)
@@ -221,7 +223,7 @@ file	column	description
 4_applications/validation_candidates.tsv	neighbours	Nearest map neighbours
 4_applications/validation_candidates.tsv	marker	Suggested co-staining marker
 4_applications/validation_candidates.tsv	priority_score	Ranking score
-4_applications/wt1_query_example/neighbourhood_enrichment.tsv	neighbourhood	WT1 partners by held-out neighbourhood (Fig. 7b)
+4_applications/wt1_query_example/neighbourhood_enrichment.tsv	neighbourhood	WT1 partners by held-out neighbourhood
 4_applications/wt1_query_example/neighbourhood_enrichment.tsv	compartment	
 4_applications/wt1_query_example/neighbourhood_enrichment.tsv	called	
 4_applications/wt1_query_example/neighbourhood_enrichment.tsv	tested	
@@ -231,14 +233,14 @@ file	column	description
 4_applications/wt1_query_example/neighbourhood_enrichment.tsv	P	
 4_applications/wt1_query_example/neighbourhood_enrichment.tsv	FDR	
 4_applications/wt1_query_example/neighbourhood_enrichment.tsv	fold	
-4_applications/wt1_query_example/bait_placement.tsv	neighbourhood	WT1 bait placed on the held-out map (Fig. 7c)
+4_applications/wt1_query_example/bait_placement.tsv	neighbourhood	WT1 bait placed on the held-out map
 4_applications/wt1_query_example/bait_placement.tsv	share	
-4_applications/wt1_query_example/nearest_baits.tsv	bait	Atlas baits closest to WT1 (Fig. 7d)
+4_applications/wt1_query_example/nearest_baits.tsv	bait	Atlas baits closest to WT1
 4_applications/wt1_query_example/nearest_baits.tsv	shared	
 4_applications/wt1_query_example/nearest_baits.tsv	n_partners	
 4_applications/wt1_query_example/nearest_baits.tsv	overlap	
 4_applications/wt1_query_example/nearest_baits.tsv	function_class	
-4_applications/wt1_query_example/network_nodes.tsv	comparison_id	High-confidence WT1 partners (Fig. 7e)
+4_applications/wt1_query_example/network_nodes.tsv	comparison_id	High-confidence WT1 partners
 4_applications/wt1_query_example/network_nodes.tsv	bait_gene	
 4_applications/wt1_query_example/network_nodes.tsv	prey	
 4_applications/wt1_query_example/network_nodes.tsv	max_logFC	

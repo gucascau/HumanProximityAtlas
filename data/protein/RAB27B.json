@@ -1,1 +1,0 @@
-{"gene":"RAB27B","name":"Ras-related protein Rab-27B (EC 3.6.5.2) (C25KG)","uniprot":"O00194","function":"GTPase/regulator","location":"Endosome/lysosome","map":null,"cols":["bait","comparison","logFC","adjP","fused","confidence","support"],"rows":[["TBC1D22B","TBC1D22B|PXD060457|LL_TC1D22B_vs_controls",2.63,0.007802,0.107,"Standard","5 Novel"]],"disease_sets":[],"candidate":[]}
