@@ -1,7 +1,7 @@
 # Human Proximity Atlas v1.0
 
 A reanalysis of public proximity-labelling proteomics (BioID, TurboID, miniTurbo, APEX) with ProxLabToolkit, integrated
-into bait-protein calls, a protein proximity map and disease applications. Release built 2026-12-22.
+into bait-protein calls, a protein proximity map and disease applications. Release built 2026-12-23.
 
 **Call rule:** adjusted P <= 0.05, log2 fold change > 0.25 and >= 3 intensity tests significant (ProxLabToolkit default). The bait protein itself is not counted. Statistics use ProxLabToolkit with the robust
 dependence correction for the combined P value.
